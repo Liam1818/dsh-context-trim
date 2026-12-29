@@ -502,8 +502,10 @@ check('T0 pre-step listener registered', typeof onPreStep === 'function');
   check('T15 no install-time dependencies', !pkg.dependencies && !pkg.optionalDependencies && !pkg.peerDependencies);
   const exported = [pkg.exports?.['.'], pkg.exports?.['./client'], pkg.exports?.['./locale/*.json'] === './locale/*.json' ? 'locale/zh.json' : null, pkg.exports?.['./locale/*.json'] === './locale/*.json' ? 'locale/en.json' : null, pkg.exports?.['./icon'], pkg.dsh?.bundle?.patch];
   check('T15 exported resources exist', exported.every((rel) => typeof rel === 'string' && existsSync(join(root, rel))), exported);
-  const iconSize = readFileSync(join(root, pkg.exports['./icon'])).length;
+  const iconSource = readFileSync(join(root, pkg.exports['./icon']));
+  const iconSize = iconSource.length;
   check('T15 icon within 256 KiB', iconSize > 0 && iconSize < 256 * 1024, iconSize);
+  check('T15 icon uses DSH 36x36 transparent canvas', /<svg[^>]*width="36"[^>]*height="36"[^>]*viewBox="0 0 36 36"/.test(iconSource.toString('utf8')) && !/<circle/.test(iconSource.toString('utf8')));
   check('T15 README and detail present', existsSync(join(root, 'README.md')) && existsSync(join(root, 'docs', 'DETAIL.md')) && existsSync(join(root, '.gitignore')));
 }
 
