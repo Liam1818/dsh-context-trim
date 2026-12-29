@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Data Saver",
+    "description": "Lightweight long-lived chat: keep only the latest N turns; older turns are dropped or folded into a title index. Per-session system prompt supported.",
+    "detail": "docs/DETAIL.md"
+  }
+}
