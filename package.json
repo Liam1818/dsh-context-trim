@@ -3,6 +3,14 @@
   "version": "0.1.0",
   "private": true,
   "license": "MIT",
+  "homepage": "https://github.com/Liam1818/dsh-data-saver#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Liam1818/dsh-data-saver.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Liam1818/dsh-data-saver/issues"
+  },
   "type": "module",
   "description": "Data-saver mode for DeepSeek Harness: keep only the latest N turns in model context, replace older turns with a compact title index or drop them, and configure a per-session system prompt.",
   "exports": {
