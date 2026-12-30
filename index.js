@@ -414,7 +414,7 @@ function readPreviousNotice(events) {
  * 在会话 surface 上折叠已结束的旧轮次。
  * @returns true 表示已写入 replace（随后该步的 systemUpdates 会按需重建 system prompt）。
  */
-async function foldSession(session, settings, pendingDialogueCount, position, log, signal) {
+async function foldSession(session, settings, position, log, signal) {
   const nodes = Array.from(session.surface?.nodes ?? []);
   if (nodes.length === 0) return false;
   const events = await session.readEvents();
@@ -447,9 +447,9 @@ async function foldSession(session, settings, pendingDialogueCount, position, lo
     const event = eventAt(nodes[index]);
     if (event?.type === 'user/message' && isDialogue(event.data)) currentTurnDialogue += 1;
   }
-  const pending = Number.isFinite(pendingDialogueCount) ? Math.max(0, pendingDialogueCount) : 0;
+  // keepTurns 只控制当前轮之前保留的已完成轮次；当前轮与新认领的消息始终受保护，不占用配额。
   const protectedFrom = Math.max(0, starts.length - currentTurnDialogue);
-  const keepCompleted = Math.max(0, settings.keepTurns - currentTurnDialogue - pending);
+  const keepCompleted = Math.min(protectedFrom, Math.max(0, settings.keepTurns));
   if (protectedFrom <= keepCompleted) return false;
   const evictCount = protectedFrom - keepCompleted;
 
@@ -546,8 +546,7 @@ function preStepHandler(store, log) {
         log('session surface unavailable; fold skipped');
         return decision;
       }
-      const pendingDialogueCount = decision.messages.filter((message) => isDialogue(message)).length;
-      await foldSession(session, settings, pendingDialogueCount, { turn: payload?.turn, step: payload?.step }, log, payload?.signal);
+      await foldSession(session, settings, { turn: payload?.turn, step: payload?.step }, log, payload?.signal);
       return decision;
     } catch (error) {
       log(`fold failed, request passes through: ${error?.message ?? error}`);

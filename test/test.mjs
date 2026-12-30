@@ -181,7 +181,7 @@ check('T0 pre-step listener registered', typeof onPreStep === 'function');
   check('T1 disabled surface untouched', session.surface.replaceGeneration === 0 && session.surface.nodes.length === 7 && session.events.length === 7);
 }
 
-// ---------- T2 keep=1 pending=1 ----------
+// ---------- T2 keep=1 pending=1 (one completed turn + current turn) ----------
 {
   await setSettings('s-keep1', { enabled: true, keepTurns: 1, mode: 'index', indexSize: 10, systemPrompt: '' });
   const session = new FakeSession('s-keep1', conversation(3));
@@ -190,14 +190,14 @@ check('T0 pre-step listener registered', typeof onPreStep === 'function');
   const notice = findNotice(session);
   const derived = session.deriveMessages();
   check('T2 decision untouched', out === decision && out.messages === claimed && claimed.length === 1);
-  check('T2 surface folded to sys+notice', session.surface.nodes.length === 2 && session.surface.replaceGeneration === 1, session.surface.nodes);
-  check('T2 notice titles', notice && textOf(notice).includes('已折叠较早的 3 轮对话') && textOf(notice).includes('- Q1 alpha') && textOf(notice).includes('- Q2 beta') && textOf(notice).includes('- Q3 gamma'), notice && textOf(notice));
+  check('T2 surface keeps one completed turn', session.surface.nodes.length === 4 && session.surface.replaceGeneration === 1, session.surface.nodes);
+  check('T2 notice titles', notice && textOf(notice).includes('已折叠较早的 2 轮对话') && textOf(notice).includes('- Q1 alpha') && textOf(notice).includes('- Q2 beta') && !textOf(notice).includes('- Q3 gamma'), notice && textOf(notice));
   check('T2 notice summary', notice && typeof notice.source.summary === 'string' && notice.source.summary.length > 0);
-  check('T2 derived messages sys+notice', derived.length === 2 && derived[0].role === 'system' && derived[1].source?.kind === 'dsh-context-fold', derived.map((m) => m.role + ':' + (m.source?.kind)));
+  check('T2 derived messages keep Q3', derived.length === 4 && derived[0].role === 'system' && derived[1].source?.kind === 'dsh-context-fold' && textOf(derived[2]) === 'Q3 gamma' && derived[3].role === 'assistant', derived.map((m) => m.role + ':' + (m.source?.kind)));
   check('T2 raw log intact', session.events.length === 8 && session.events[1].data.source.kind === 'user' && session.events[1].data.content[0].text === 'Q1 alpha');
 }
 
-// ---------- T3 keep=2 pending=1 ----------
+// ---------- T3 keep=2 pending=1 (two completed turns + current turn) ----------
 {
   await setSettings('s-keep2a', { enabled: true, keepTurns: 2, mode: 'index', indexSize: 10, systemPrompt: '' });
   const session = new FakeSession('s-keep2a', conversation(3));
@@ -205,8 +205,8 @@ check('T0 pre-step listener registered', typeof onPreStep === 'function');
   const notice = findNotice(session);
   const derived = session.deriveMessages();
   const text = textOf(notice);
-  check('T3 evicted two turns', session.surface.nodes.length === 4 && text.includes('已折叠较早的 2 轮对话') && text.includes('- Q1 alpha') && text.includes('- Q2 beta') && !text.includes('- Q3 gamma'), text);
-  check('T3 Q3 kept', derived.length === 4 && textOf(derived[2]) === 'Q3 gamma' && derived[3].role === 'assistant');
+  check('T3 evicted one turn', session.surface.nodes.length === 6 && text.includes('已折叠较早的 1 轮对话') && text.includes('- Q1 alpha') && !text.includes('- Q2 beta') && !text.includes('- Q3 gamma'), text);
+  check('T3 Q2 Q3 kept', derived.length === 6 && textOf(derived[2]) === 'Q2 beta' && textOf(derived[4]) === 'Q3 gamma' && derived[5].role === 'assistant');
 }
 
 // ---------- T2b abort while reading events ----------
@@ -251,13 +251,14 @@ check('T0 pre-step listener registered', typeof onPreStep === 'function');
   const session = new FakeSession('s-drop', conversation(3));
   await runPreStep(session, [userMessage('Q4 delta')]);
   const notice = findNotice(session);
-  check('T5 drop notice exact', notice && textOf(notice) === '〔上下文折叠〕已折叠较早的 3 轮对话。', notice && textOf(notice));
-  check('T5 drop hides titles', !textOf(notice).includes('Q1 alpha') && session.deriveMessages().length === 2);
+  const derived = session.deriveMessages();
+  check('T5 drop notice exact', notice && textOf(notice) === '〔上下文折叠〕已折叠较早的 2 轮对话。', notice && textOf(notice));
+  check('T5 drop hides titles and keeps Q3', !textOf(notice).includes('Q1 alpha') && derived.length === 4 && textOf(derived[2]) === 'Q3 gamma');
 }
 
 // ---------- T6 index accumulation & cap ----------
 {
-  await setSettings('s-acc', { enabled: true, keepTurns: 1, mode: 'index', indexSize: 2, systemPrompt: '' });
+  await setSettings('s-acc', { enabled: true, keepTurns: 0, mode: 'index', indexSize: 2, systemPrompt: '' });
   const session = new FakeSession('s-acc', conversation(3));
   await runPreStep(session, [userMessage('Q4 delta')]);
   const first = textOf(findNotice(session));
@@ -275,7 +276,7 @@ check('T0 pre-step listener registered', typeof onPreStep === 'function');
   check('T6 raw notices kept in log', session.events.filter((e) => e.type === 'user/message' && e.data?.source?.kind === 'dsh-context-fold').length === 2);
 }
 
-// ---------- T7 tool continuation ----------
+// ---------- T7 tool continuation with one retained completed turn ----------
 {
   await setSettings('s-tools', { enabled: true, keepTurns: 1, mode: 'index', indexSize: 10, systemPrompt: '' });
   const a2 = assistantMessage('', 1);
@@ -284,8 +285,8 @@ check('T0 pre-step listener registered', typeof onPreStep === 'function');
   const session = new FakeSession('s-tools', events);
   await runPreStep(session, []);
   const derived = session.deriveMessages();
-  check('T7 old completed turn folded only', session.surface.nodes.length === 5 && textOf(findNotice(session)).includes('已折叠较早的 1 轮对话'), session.surface.nodes);
-  check('T7 current tool turn preserved', derived.length === 5 && textOf(derived[2]) === 'Q2 beta' && derived[3].content.some((b) => b.type === 'tool-call') && derived[4].role === 'tool', derived.map((m) => m.role));
+  check('T7 keep=1 retains prior completed turn', session.surface.nodes.length === 6 && findNotice(session) === undefined, session.surface.nodes);
+  check('T7 prior completed and current tool turn preserved', derived.length === 6 && textOf(derived[1]) === 'Q1 alpha' && textOf(derived[3]) === 'Q2 beta' && derived[4].content.some((b) => b.type === 'tool-call') && derived[5].role === 'tool', derived.map((m) => m.role));
 }
 
 // ---------- T7b keep=0 with active tool turn ----------
@@ -314,7 +315,7 @@ check('T0 pre-step listener registered', typeof onPreStep === 'function');
 
 // ---------- T9 system delta marker ----------
 {
-  await setSettings('s-sysdelta', { enabled: true, keepTurns: 1, mode: 'index', indexSize: 10, systemPrompt: '' });
+  await setSettings('s-sysdelta', { enabled: true, keepTurns: 0, mode: 'index', indexSize: 10, systemPrompt: '' });
   const events = [evSystem('SYS'), evUser('Q1 alpha'), evAssistant('A1'), evSystem('EXTRA SYSTEM DELTA'), evUser('Q2 beta'), evAssistant('A2')];
   const session = new FakeSession('s-sysdelta', events);
   await runPreStep(session, [userMessage('Q3 gamma')], { turn: 5, step: 2 });
@@ -333,7 +334,7 @@ check('T0 pre-step listener registered', typeof onPreStep === 'function');
 
 // ---------- T10 missing turn/step ----------
 {
-  await setSettings('s-nomarker', { enabled: true, keepTurns: 1, mode: 'index', indexSize: 10, systemPrompt: '' });
+  await setSettings('s-nomarker', { enabled: true, keepTurns: 0, mode: 'index', indexSize: 10, systemPrompt: '' });
   const events = [evSystem('SYS'), evUser('Q1 alpha'), evAssistant('A1'), evSystem('EXTRA SYSTEM DELTA'), evUser('Q2 beta'), evAssistant('A2')];
   const session = new FakeSession('s-nomarker', events);
   const logsBefore = services.logs.length;
