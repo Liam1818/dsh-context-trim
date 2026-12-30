@@ -1,5 +1,5 @@
 /**
- * dsh-data-saver — 省流模式（轻量上下文，host 侧）。
+ * dsh-context-fold — 上下文折叠（轻量上下文，host 侧）。
  *
  * 折叠：在 agent/pre-step 中直接改写会话 surface —— 保留最近 N 个对话轮次，
  * 更早的轮次用一个 user 消息 replace 掉（丢弃时仅留计数提示，索引模式留标题索引）。
@@ -7,8 +7,8 @@
  * 折叠区间若包含后续追加的 system 指令增量，会追加一个空 system 占位事件触发
  * systemPrompt 在下一次请求前重建（projection 的 needsRebuild 机制）。
  * 会话 SystemPrompt 通过 systemPrompt.section 注入（按会话动态求值）。
- * 设置经 /dsh-data-saver 前缀的 HTTP 路由读写，持久化到 DSH 主目录下
- * dsh-data-saver/settings.json（键为 sessionId）。
+ * 设置经 /dsh-context-fold 前缀的 HTTP 路由读写，持久化到 DSH 主目录下
+ * dsh-context-fold/settings.json（键为 sessionId）。
  */
 
 import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
@@ -112,7 +112,7 @@ const DIALOGUE_SOURCE_KINDS = new Set([
   'webhook',
 ]);
 
-const PLUGIN_ID = 'dsh-data-saver';
+const PLUGIN_ID = 'dsh-context-fold';
 
 const DEFAULTS = Object.freeze({
   enabled: false,
@@ -268,12 +268,12 @@ function routeHandler(store, log) {
     try {
       let url;
       try {
-        url = new URL(req.url ?? '/', 'http://dsh-data-saver.local');
+        url = new URL(req.url ?? '/', 'http://dsh-context-fold.local');
       } catch {
         sendJson(res, 400, { ok: false, error: 'invalid URL' });
         return;
       }
-      if (url.pathname !== '/dsh-data-saver/state') {
+      if (url.pathname !== '/dsh-context-fold/state') {
         sendJson(res, 404, { ok: false, error: 'not found' });
         return;
       }
@@ -375,22 +375,22 @@ function assistantHasToolCalls(message) {
 }
 
 function buildDropNotice(evictedCount) {
-  const text = `〔省流模式〕已折叠较早的 ${evictedCount} 轮对话。`;
+  const text = `〔上下文折叠〕已折叠较早的 ${evictedCount} 轮对话。`;
   return createUserMessage({
     content: [{ type: 'text', text }],
-    source: { kind: PLUGIN_ID, form: 'notice', summary: boundContextSummary(`省流模式：已折叠 ${evictedCount} 轮对话`) },
+    source: { kind: PLUGIN_ID, form: 'notice', summary: boundContextSummary(`上下文折叠：已折叠 ${evictedCount} 轮对话`) },
   });
 }
 
 function buildIndexNotice(titles, evictedCount) {
-  const lines = [`〔省流模式〕已折叠较早的 ${evictedCount} 轮对话，仅保留以下标题索引：`, ...titles.map((title) => `- ${title}`)];
+  const lines = [`〔上下文折叠〕已折叠较早的 ${evictedCount} 轮对话，仅保留以下标题索引：`, ...titles.map((title) => `- ${title}`)];
   return createUserMessage({
     content: [{ type: 'text', text: lines.join('\n') }],
-    source: { kind: PLUGIN_ID, form: 'notice', summary: boundContextSummary(`省流模式：已折叠 ${evictedCount} 轮，保留 ${titles.length} 条标题索引`) },
+    source: { kind: PLUGIN_ID, form: 'notice', summary: boundContextSummary(`上下文折叠：已折叠 ${evictedCount} 轮，保留 ${titles.length} 条标题索引`) },
   });
 }
 
-/** 从被折叠区间里已有的省流提示中延续累计折叠轮数与已有标题索引。 */
+/** 从被折叠区间里已有的上下文折叠提示中延续累计折叠轮数与已有标题索引。 */
 function readPreviousNotice(events) {
   let evicted = 0;
   const titles = [];
@@ -580,7 +580,7 @@ function sessionPromptSection(systemPrompt, store) {
 }
 
 /**
- * 入口：注册 /dsh-data-saver 路由（webServer 可用时）、systemPrompt 动态 section 与
+ * 入口：注册 /dsh-context-fold 路由（webServer 可用时）、systemPrompt 动态 section 与
  * agent/pre-step 折叠监听。不声明 inject：任何服务缺失时其余功能仍生效。
  */
 export function apply(ctx) {

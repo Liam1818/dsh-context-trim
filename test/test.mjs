@@ -5,14 +5,14 @@ import { tmpdir } from 'node:os';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..');
-const tempRoot = mkdtempSync(join(tmpdir(), 'dsh-data-saver-test-'));
+const tempRoot = mkdtempSync(join(tmpdir(), 'dsh-context-fold-test-'));
 const home = join(tempRoot, 'home');
 process.env.DSH_HOME = home;
 mkdirSync(home, { recursive: true });
 process.once('exit', () => rmSync(tempRoot, { recursive: true, force: true }));
 
-cpSync(join(root, 'index.js'), join(tempRoot, 'dsh-data-saver-host.mjs'));
-const { apply } = await import(pathToFileURL(join(tempRoot, 'dsh-data-saver-host.mjs')).href + '?v=' + Date.now());
+cpSync(join(root, 'index.js'), join(tempRoot, 'dsh-context-fold-host.mjs'));
+const { apply } = await import(pathToFileURL(join(tempRoot, 'dsh-context-fold-host.mjs')).href + '?v=' + Date.now());
 
 // ---------- fakes ----------
 class FakeSession {
@@ -108,7 +108,7 @@ function conversation(n) {
   for (let i = 0; i < n; i += 1) { events.push(evUser(titles[i])); events.push(evAssistant('A' + (i + 1))); }
   return events;
 }
-const findNotice = (session) => session.deriveMessages().find((m) => m.source?.kind === 'dsh-data-saver' && m.source?.form === 'notice');
+const findNotice = (session) => session.deriveMessages().find((m) => m.source?.kind === 'dsh-context-fold' && m.source?.form === 'notice');
 
 // ---------- ctx ----------
 const services = { routes: [], sections: [], listeners: {}, logs: [], disposers: [] };
@@ -153,7 +153,7 @@ async function callRoute(method, url, chunks = []) {
 }
 const api = (method, url, body) => callRoute(method, url, body === undefined ? [] : [Buffer.from(typeof body === 'string' ? body : JSON.stringify(body))]);
 async function setSettings(sessionId, settings) {
-  const out = await api('POST', '/dsh-data-saver/state', { session: sessionId, settings });
+  const out = await api('POST', '/dsh-context-fold/state', { session: sessionId, settings });
   if (out.res.statusCode !== 200) throw new Error('setSettings failed: ' + out.res.statusCode + ' ' + out.res.body);
   return out.payload.settings;
 }
@@ -168,8 +168,8 @@ let passed = 0, failed = 0;
 function check(name, cond, extra) { if (cond) { passed += 1; console.log('PASS ' + name); } else { failed += 1; console.log('FAIL ' + name + (extra !== undefined ? ' ' + JSON.stringify(extra) : '')); } }
 
 // ---------- T0 wiring ----------
-check('T0 route registered', services.routes.length === 1 && route.kind === 'prefix' && route.path === '/dsh-data-saver' && route.auth === 'required' && typeof route.handler === 'function');
-check('T0 prompt section registered', services.sections.length === 1 && services.sections[0].name === 'dsh-data-saver:session-prompt' && services.sections[0].order === 10210 && services.sections[0].interpolate === false && typeof services.sections[0].text === 'function');
+check('T0 route registered', services.routes.length === 1 && route.kind === 'prefix' && route.path === '/dsh-context-fold' && route.auth === 'required' && typeof route.handler === 'function');
+check('T0 prompt section registered', services.sections.length === 1 && services.sections[0].name === 'dsh-context-fold:session-prompt' && services.sections[0].order === 10210 && services.sections[0].interpolate === false && typeof services.sections[0].text === 'function');
 check('T0 pre-step listener registered', typeof onPreStep === 'function');
 
 // ---------- T1 disabled ----------
@@ -193,7 +193,7 @@ check('T0 pre-step listener registered', typeof onPreStep === 'function');
   check('T2 surface folded to sys+notice', session.surface.nodes.length === 2 && session.surface.replaceGeneration === 1, session.surface.nodes);
   check('T2 notice titles', notice && textOf(notice).includes('已折叠较早的 3 轮对话') && textOf(notice).includes('- Q1 alpha') && textOf(notice).includes('- Q2 beta') && textOf(notice).includes('- Q3 gamma'), notice && textOf(notice));
   check('T2 notice summary', notice && typeof notice.source.summary === 'string' && notice.source.summary.length > 0);
-  check('T2 derived messages sys+notice', derived.length === 2 && derived[0].role === 'system' && derived[1].source?.kind === 'dsh-data-saver', derived.map((m) => m.role + ':' + (m.source?.kind)));
+  check('T2 derived messages sys+notice', derived.length === 2 && derived[0].role === 'system' && derived[1].source?.kind === 'dsh-context-fold', derived.map((m) => m.role + ':' + (m.source?.kind)));
   check('T2 raw log intact', session.events.length === 8 && session.events[1].data.source.kind === 'user' && session.events[1].data.content[0].text === 'Q1 alpha');
 }
 
@@ -251,7 +251,7 @@ check('T0 pre-step listener registered', typeof onPreStep === 'function');
   const session = new FakeSession('s-drop', conversation(3));
   await runPreStep(session, [userMessage('Q4 delta')]);
   const notice = findNotice(session);
-  check('T5 drop notice exact', notice && textOf(notice) === '〔省流模式〕已折叠较早的 3 轮对话。', notice && textOf(notice));
+  check('T5 drop notice exact', notice && textOf(notice) === '〔上下文折叠〕已折叠较早的 3 轮对话。', notice && textOf(notice));
   check('T5 drop hides titles', !textOf(notice).includes('Q1 alpha') && session.deriveMessages().length === 2);
 }
 
@@ -268,11 +268,11 @@ check('T0 pre-step listener registered', typeof onPreStep === 'function');
   const derived = session.deriveMessages();
   const notice = findNotice(session);
   const text = textOf(notice);
-  const noticeCount = derived.filter((m) => m.source?.kind === 'dsh-data-saver').length;
+  const noticeCount = derived.filter((m) => m.source?.kind === 'dsh-context-fold').length;
   check('T6 second fold accumulates count', text.includes('已折叠较早的 4 轮对话'), text);
   check('T6 second fold keeps newest titles', text.includes('- Q3 gamma') && text.includes('- Q4 delta') && !text.includes('- Q2 beta'), text);
   check('T6 single notice on surface', noticeCount === 1 && derived.length === 2, derived.length);
-  check('T6 raw notices kept in log', session.events.filter((e) => e.type === 'user/message' && e.data?.source?.kind === 'dsh-data-saver').length === 2);
+  check('T6 raw notices kept in log', session.events.filter((e) => e.type === 'user/message' && e.data?.source?.kind === 'dsh-context-fold').length === 2);
 }
 
 // ---------- T7 tool continuation ----------
@@ -321,13 +321,13 @@ check('T0 pre-step listener registered', typeof onPreStep === 'function');
   const marker = session.events[6];
   const replaced = session.events[7];
   check('T9 marker appended first', marker && marker.type === 'system/message' && marker.data.turn === 5 && marker.data.step === 2 && marker.data.message.source.kind === 'system-prompt' && marker.data.message.content.length === 0, marker);
-  check('T9 replace notice second', replaced && replaced.type === 'user/message' && replaced.data.source?.kind === 'dsh-data-saver' && replaced.data.source?.form === 'notice');
+  check('T9 replace notice second', replaced && replaced.type === 'user/message' && replaced.data.source?.kind === 'dsh-context-fold' && replaced.data.source?.form === 'notice');
   const replaceCall = session.appends.find((c) => c.type === 'user/message' && c.opts?.surfaceOp?.op === 'replace');
   const sources = replaceCall?.opts?.sourceEventSeqs;
   check('T9 replace sources exclude marker and head', Array.isArray(sources) && !sources.includes(0) && !sources.includes(6) && sources.includes(1) && sources.includes(5), sources);
   check('T9 head untouched', session.surface.nodes[0] === 0 && session.events[0].data.message.content[0].text === 'SYS', session.surface.nodes);
   const derived = session.deriveMessages();
-  check('T9 derived sys+notice', derived.length === 2 && derived[1].source?.kind === 'dsh-data-saver', derived.map((m) => m.role));
+  check('T9 derived sys+notice', derived.length === 2 && derived[1].source?.kind === 'dsh-context-fold', derived.map((m) => m.role));
   check('T9 folded count correct', textOf(findNotice(session)).includes('已折叠较早的 2 轮对话'), textOf(findNotice(session)));
 }
 
@@ -358,49 +358,49 @@ check('T0 pre-step listener registered', typeof onPreStep === 'function');
 
 // ---------- T12 routes ----------
 {
-  const g0 = await api('GET', '/dsh-data-saver/state');
+  const g0 = await api('GET', '/dsh-context-fold/state');
   check('T12 GET missing session 400', g0.res.statusCode === 400 && g0.payload?.error === 'missing session');
   check('T12 response headers', g0.res.headers['cache-control'] === 'no-store' && g0.res.headers['x-content-type-options'] === 'nosniff' && String(g0.res.headers['content-type']).includes('application/json'));
-  const g1 = await api('GET', '/dsh-data-saver/state?session=%20%20');
+  const g1 = await api('GET', '/dsh-context-fold/state?session=%20%20');
   check('T12 GET blank session 400', g1.res.statusCode === 400 && g1.payload?.error === 'missing session');
-  const g2 = await api('GET', '/dsh-data-saver/state?session=' + 'a'.repeat(513));
+  const g2 = await api('GET', '/dsh-context-fold/state?session=' + 'a'.repeat(513));
   check('T12 GET long session 400', g2.res.statusCode === 400 && g2.payload?.error === 'missing session');
-  const g3 = await api('GET', '/dsh-data-saver/state?session=s-route');
+  const g3 = await api('GET', '/dsh-context-fold/state?session=s-route');
   const st = g3.payload?.settings;
   check('T12 GET defaults', g3.res.statusCode === 200 && g3.payload.ok === true && st.enabled === false && st.keepTurns === 1 && st.mode === 'index' && st.indexSize === 10 && st.systemPrompt === '' && g3.payload.limits.maxKeepTurns === 50 && g3.payload.limits.maxIndexSize === 50, st);
-  const p0 = await api('POST', '/dsh-data-saver/state', { session: 's-clamp', settings: { enabled: 'yes', keepTurns: 999, mode: 'weird', indexSize: -3, systemPrompt: 'x'.repeat(20001) } });
+  const p0 = await api('POST', '/dsh-context-fold/state', { session: 's-clamp', settings: { enabled: 'yes', keepTurns: 999, mode: 'weird', indexSize: -3, systemPrompt: 'x'.repeat(20001) } });
   const s0 = p0.payload?.settings;
   check('T12 POST clamp', p0.res.statusCode === 200 && s0.enabled === false && s0.keepTurns === 50 && s0.mode === 'index' && s0.indexSize === 1 && s0.systemPrompt.length === 20000, s0 && { enabled: s0.enabled, keepTurns: s0.keepTurns, mode: s0.mode, indexSize: s0.indexSize, len: s0.systemPrompt.length });
-  const g4 = await api('GET', '/dsh-data-saver/state?session=s-clamp');
+  const g4 = await api('GET', '/dsh-context-fold/state?session=s-clamp');
   check('T12 GET reflects POST', g4.payload?.settings?.keepTurns === 50 && g4.payload.settings.indexSize === 1);
-  const pZero = await api('POST', '/dsh-data-saver/state', { session: 's-zero', settings: { enabled: true, keepTurns: -5, mode: 'drop', indexSize: 10, systemPrompt: '' } });
+  const pZero = await api('POST', '/dsh-context-fold/state', { session: 's-zero', settings: { enabled: true, keepTurns: -5, mode: 'drop', indexSize: 10, systemPrompt: '' } });
   check('T12 POST keepTurns clamps negative to zero', pZero.res.statusCode === 200 && pZero.payload?.settings?.keepTurns === 0, pZero.payload?.settings);
-  const gZero = await api('GET', '/dsh-data-saver/state?session=s-zero');
+  const gZero = await api('GET', '/dsh-context-fold/state?session=s-zero');
   check('T12 zero keepTurns persists', gZero.payload?.settings?.keepTurns === 0 && gZero.payload.settings.mode === 'drop', gZero.payload?.settings);
-  const badJson = await api('POST', '/dsh-data-saver/state', 'not json');
+  const badJson = await api('POST', '/dsh-context-fold/state', 'not json');
   check('T12 invalid JSON 400', badJson.res.statusCode === 400 && badJson.payload?.error === 'invalid JSON');
-  const arr = await api('POST', '/dsh-data-saver/state', '[1,2]');
+  const arr = await api('POST', '/dsh-context-fold/state', '[1,2]');
   check('T12 array body 400', arr.res.statusCode === 400 && arr.payload?.error === 'invalid body');
-  const badSettings = await api('POST', '/dsh-data-saver/state', { session: 's-x', settings: [] });
+  const badSettings = await api('POST', '/dsh-context-fold/state', { session: 's-x', settings: [] });
   check('T12 settings array 400', badSettings.res.statusCode === 400 && badSettings.payload?.error === 'settings must be an object');
-  const emptySession = await api('POST', '/dsh-data-saver/state', { session: '', settings: {} });
+  const emptySession = await api('POST', '/dsh-context-fold/state', { session: '', settings: {} });
   check('T12 POST empty session 400', emptySession.res.statusCode === 400 && emptySession.payload?.error === 'missing session');
-  const put = await api('PUT', '/dsh-data-saver/state', '{}');
+  const put = await api('PUT', '/dsh-context-fold/state', '{}');
   check('T12 PUT 405 with allow', put.res.statusCode === 405 && put.res.headers.allow === 'GET, POST', put.res.headers);
-  const notFound = await api('GET', '/dsh-data-saver/other');
+  const notFound = await api('GET', '/dsh-context-fold/other');
   check('T12 unknown path 404', notFound.res.statusCode === 404);
   const bigChunks = Array.from({ length: 20 }, () => 'x'.repeat(4096));
-  const big = await callRoute('POST', '/dsh-data-saver/state', bigChunks);
+  const big = await callRoute('POST', '/dsh-context-fold/state', bigChunks);
   check('T12 overflow 413 drained without destroy', big.res.statusCode === 413 && big.req.yielded === 20 && big.req.destroyCalled === false && big.res.headers.connection === 'close', { status: big.res.statusCode, yielded: big.req.yielded, destroyed: big.req.destroyCalled });
   const def = await setSettings('s-clamp', { enabled: false, keepTurns: 1, mode: 'index', indexSize: 10, systemPrompt: '' });
-  const file = join(home, 'dsh-data-saver', 'settings.json');
+  const file = join(home, 'dsh-context-fold', 'settings.json');
   const parsed = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null;
   check('T12 defaults removed from file', parsed && parsed.version === 1 && parsed.sessions && parsed.sessions['s-clamp'] === undefined && parsed.sessions['s-prompt'] !== undefined, parsed && Object.keys(parsed.sessions));
-  check('T12 no tmp leftovers', existsSync(file) && readdirSync(join(home, 'dsh-data-saver')).filter((f) => f.endsWith('.tmp')).length === 0);
+  check('T12 no tmp leftovers', existsSync(file) && readdirSync(join(home, 'dsh-context-fold')).filter((f) => f.endsWith('.tmp')).length === 0);
   check('T12 disposers returned', services.disposers.length >= 2 && services.disposers.every((d) => typeof d[1] === 'function'));
-  const mutated = (await api('GET', '/dsh-data-saver/state?session=s-route')).payload.settings;
+  const mutated = (await api('GET', '/dsh-context-fold/state?session=s-route')).payload.settings;
   mutated.enabled = true;
-  const clean = (await api('GET', '/dsh-data-saver/state?session=s-route')).payload.settings;
+  const clean = (await api('GET', '/dsh-context-fold/state?session=s-route')).payload.settings;
   check('T12 get copy isolation', clean.enabled === false, clean);
 }
 
@@ -419,9 +419,9 @@ check('T0 pre-step listener registered', typeof onPreStep === 'function');
   let nextResponse = { ok: true, status: 200, async json() { return { ok: true }; } };
   const fakeFetch = async (url, init) => { calls.push({ url, init }); return nextResponse; };
   const requestJson = new Function('fetch', 'return (' + fnSrc + ');')(fakeFetch);
-  await requestJson('/dsh-data-saver/state?session=s1');
+  await requestJson('/dsh-context-fold/state?session=s1');
   check('T13 GET headers no content-type', calls[0].init.credentials === 'same-origin' && calls[0].init.cache === 'no-store' && !('content-type' in calls[0].init.headers), calls[0].init.headers);
-  await requestJson('/dsh-data-saver/state', { method: 'POST', body: '{}', headers: { 'x-extra': '1' } });
+  await requestJson('/dsh-context-fold/state', { method: 'POST', body: '{}', headers: { 'x-extra': '1' } });
   check('T13 POST headers include content-type + merge', calls[1].init.headers['content-type'] === 'application/json' && calls[1].init.headers['x-extra'] === '1' && calls[1].init.method === 'POST', calls[1].init.headers);
   nextResponse = { ok: false, status: 400, async json() { return { ok: false, error: 'missing session' }; } };
   let msg = '';
@@ -472,19 +472,19 @@ check('T0 pre-step listener registered', typeof onPreStep === 'function');
     },
   };
   plugin.apply(pctx);
-  check('T14 style injected once', styleNodes.size === 1 && styleNodes.has('dsh-data-saver-style'), [...styleNodes.keys()]);
+  check('T14 style injected once', styleNodes.size === 1 && styleNodes.has('dsh-context-fold-style'), [...styleNodes.keys()]);
   check('T14 no legacy gf- class names', !src.includes('gf-'));
   check('T14 three slots registered', registered.length === 3, registered.map((r) => r.spec.name).join(','));
   const hero = registered.find((r) => r.spec.name === 'conversation.hero.options');
   const composer = registered.find((r) => r.spec.name === 'conversation.input.left');
-  check('T14 hero slot registration', !!hero && hero.spec.id === 'dsh-data-saver' && hero.spec.order === -1);
-  check('T14 composer slot registration after PTC', !!composer && composer.spec.id === 'dsh-data-saver' && composer.spec.order === 1);
+  check('T14 hero slot registration', !!hero && hero.spec.id === 'dsh-context-fold' && hero.spec.order === -1);
+  check('T14 composer slot registration after PTC', !!composer && composer.spec.id === 'dsh-context-fold' && composer.spec.order === 1);
   check('T14 no dock registration anymore', !registered.some((r) => r.spec.name === 'conversation.input.dock'));
   const heroProps = hero.spec.inject('s-1');
   const composerProps = composer.spec.inject('s-1');
   check('T14 injected variants', heroProps.variant === 'hero' && composerProps.variant === 'composer' && heroProps.t('toggleLabel') === 'toggleLabel');
   const header = registered.find((r) => r.spec.name === 'conversation.session.header.actions');
-  check('T14 header slot registration after PTC label', !!header && header.spec.id === 'dsh-data-saver' && header.spec.order === -9);
+  check('T14 header slot registration after PTC label', !!header && header.spec.id === 'dsh-context-fold' && header.spec.order === -9);
   const headerProps = header.spec.inject('s-1');
   check('T14 header injected variant', headerProps.variant === 'header');
   check('T14 same component for all slots', hero.component === composer.component && composer.component === header.component && typeof hero.component === 'function');
@@ -497,7 +497,7 @@ check('T0 pre-step listener registered', typeof onPreStep === 'function');
 // ---------- T15 release metadata ----------
 {
   const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
-  check('T15 package identity', pkg.name === 'dsh-data-saver' && pkg.version === '0.1.0' && pkg.type === 'module' && pkg.private === true);
+  check('T15 package identity', pkg.name === 'dsh-context-fold' && pkg.version === '0.1.0' && pkg.type === 'module' && pkg.private === true);
   check('T15 test script', pkg.scripts?.test === 'node test/test.mjs');
   check('T15 no install-time dependencies', !pkg.dependencies && !pkg.optionalDependencies && !pkg.peerDependencies);
   const exported = [pkg.exports?.['.'], pkg.exports?.['./client'], pkg.exports?.['./locale/*.json'] === './locale/*.json' ? 'locale/zh.json' : null, pkg.exports?.['./locale/*.json'] === './locale/*.json' ? 'locale/en.json' : null, pkg.exports?.['./icon'], pkg.dsh?.bundle?.patch];
@@ -539,23 +539,23 @@ async function callWithRoute(r, method, url, body) {
   return { res, payload };
 }
 {
-  const h = freshRoute(join(tempRoot, 'home-persist-fault'), (dir) => writeFileSync(join(dir, 'dsh-data-saver'), 'not a directory'));
-  const initial = await callWithRoute(h.route, 'GET', '/dsh-data-saver/state?session=s-fault');
+  const h = freshRoute(join(tempRoot, 'home-persist-fault'), (dir) => writeFileSync(join(dir, 'dsh-context-fold'), 'not a directory'));
+  const initial = await callWithRoute(h.route, 'GET', '/dsh-context-fold/state?session=s-fault');
   check('T16 failed save: initial GET uses defaults', initial.res.statusCode === 200 && initial.payload.settings.enabled === false);
-  const save = await callWithRoute(h.route, 'POST', '/dsh-data-saver/state', { session: 's-fault', settings: { enabled: true, keepTurns: 5 } });
+  const save = await callWithRoute(h.route, 'POST', '/dsh-context-fold/state', { session: 's-fault', settings: { enabled: true, keepTurns: 5 } });
   check('T16 failed save reports 500', save.res.statusCode === 500 && save.payload?.ok === false && save.payload?.error === 'settings could not be saved', { status: save.res.statusCode, payload: save.payload });
-  const after = await callWithRoute(h.route, 'GET', '/dsh-data-saver/state?session=s-fault');
+  const after = await callWithRoute(h.route, 'GET', '/dsh-context-fold/state?session=s-fault');
   check('T16 failed save rolls back memory', after.res.statusCode === 200 && after.payload.settings.enabled === false && after.payload.settings.keepTurns === 1, after.payload?.settings);
-  check('T16 blocking path remains untouched', readFileSync(join(tempRoot, 'home-persist-fault', 'dsh-data-saver'), 'utf8') === 'not a directory');
+  check('T16 blocking path remains untouched', readFileSync(join(tempRoot, 'home-persist-fault', 'dsh-context-fold'), 'utf8') === 'not a directory');
 }
 {
   const corruptHome = join(tempRoot, 'home-corrupt');
-  const h = freshRoute(corruptHome, (dir) => { mkdirSync(join(dir, 'dsh-data-saver')); writeFileSync(join(dir, 'dsh-data-saver', 'settings.json'), '{broken'); });
-  const get = await callWithRoute(h.route, 'GET', '/dsh-data-saver/state?session=s-corrupt');
+  const h = freshRoute(corruptHome, (dir) => { mkdirSync(join(dir, 'dsh-context-fold')); writeFileSync(join(dir, 'dsh-context-fold', 'settings.json'), '{broken'); });
+  const get = await callWithRoute(h.route, 'GET', '/dsh-context-fold/state?session=s-corrupt');
   check('T16 corrupt file GET reports 500', get.res.statusCode === 500 && get.payload?.ok === false && get.payload?.error === 'settings file could not be read', { status: get.res.statusCode, payload: get.payload });
-  const save = await callWithRoute(h.route, 'POST', '/dsh-data-saver/state', { session: 's-corrupt', settings: { enabled: true } });
+  const save = await callWithRoute(h.route, 'POST', '/dsh-context-fold/state', { session: 's-corrupt', settings: { enabled: true } });
   check('T16 corrupt file refuses overwrite', save.res.statusCode === 500 && /refusing to overwrite/.test(save.payload?.error ?? ''), { status: save.res.statusCode, payload: save.payload });
-  check('T16 corrupt file bytes unchanged', readFileSync(join(corruptHome, 'dsh-data-saver', 'settings.json'), 'utf8') === '{broken');
+  check('T16 corrupt file bytes unchanged', readFileSync(join(corruptHome, 'dsh-context-fold', 'settings.json'), 'utf8') === '{broken');
   check('T16 corrupt load is logged', h.logs.some((line) => line.includes('settings load failed')));
 }
 
