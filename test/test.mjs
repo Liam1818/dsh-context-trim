@@ -498,7 +498,7 @@ check('T0 pre-step listener registered', typeof onPreStep === 'function');
 // ---------- T15 release metadata ----------
 {
   const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
-  check('T15 package identity', pkg.name === 'dsh-context-fold' && pkg.version === '0.1.0' && pkg.type === 'module' && pkg.private === true);
+  check('T15 package identity', pkg.name === 'dsh-context-fold' && pkg.version === '0.1.0' && pkg.type === 'module' && !('private' in pkg));
   check('T15 test script', pkg.scripts?.test === 'node test/test.mjs');
   check('T15 no install-time dependencies', !pkg.dependencies && !pkg.optionalDependencies && !pkg.peerDependencies);
   const exported = [pkg.exports?.['.'], pkg.exports?.['./client'], pkg.exports?.['./locale/*.json'] === './locale/*.json' ? 'locale/zh.json' : null, pkg.exports?.['./locale/*.json'] === './locale/*.json' ? 'locale/en.json' : null, pkg.exports?.['./icon'], pkg.dsh?.bundle?.patch];
