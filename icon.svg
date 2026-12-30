@@ -1,10 +1,10 @@
 <svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
   <defs>
-    <linearGradient id="contextFoldBubbleGrad" x1="6" y1="6" x2="30" y2="31" gradientUnits="userSpaceOnUse">
+    <linearGradient id="contextTrimBubbleGrad" x1="6" y1="6" x2="30" y2="31" gradientUnits="userSpaceOnUse">
       <stop stop-color="#4F8CFF"/>
       <stop offset="1" stop-color="#1E55E0"/>
     </linearGradient>
   </defs>
-  <path d="M10 5.5h16A5.5 5.5 0 0 1 31.5 11v9a5.5 5.5 0 0 1-5.5 5.5H16.2l-5.7 4.8a.8.8 0 0 1-1.3-.62V25.5H10a5.5 5.5 0 0 1-5.5-5.5v-9A5.5 5.5 0 0 1 10 5.5Z" fill="url(#contextFoldBubbleGrad)"/>
+  <path d="M10 5.5h16A5.5 5.5 0 0 1 31.5 11v9a5.5 5.5 0 0 1-5.5 5.5H16.2l-5.7 4.8a.8.8 0 0 1-1.3-.62V25.5H10a5.5 5.5 0 0 1-5.5-5.5v-9A5.5 5.5 0 0 1 10 5.5Z" fill="url(#contextTrimBubbleGrad)"/>
   <path d="M11 11h14M11 15h10M11 19h6" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>
 </svg>

@@ -1,5 +1,5 @@
 window.__ModuleLoader__.load({
-  id: 'dsh-context-fold',
+  id: 'dsh-context-trim',
   factory(require) {
     let React = null;
     try {
@@ -12,11 +12,11 @@ window.__ModuleLoader__.load({
       return { inject: [], apply() {} };
     }
     const { useState, useEffect, useRef, useCallback } = React;
-    const NS = 'dsh-context-fold';
+    const NS = 'dsh-context-trim';
     const HERO_SLOT = 'conversation.hero.options';
     const COMPOSER_SLOT = 'conversation.input.left';
     const HEADER_SLOT = 'conversation.session.header.actions';
-    const STYLE_ID = 'dsh-context-fold-style';
+    const STYLE_ID = 'dsh-context-trim-style';
 
     async function requestJson(path, init) {
       const headers = {};
@@ -36,10 +36,10 @@ window.__ModuleLoader__.load({
     }
 
     const zh = {
-      toggleLabel: '上下文折叠',
-      enableLabel: '启用上下文折叠',
+      toggleLabel: '上下文裁剪',
+      enableLabel: '启用上下文裁剪',
       settings: '设置',
-      settingsTitle: '上下文折叠（轻量上下文）',
+      settingsTitle: '上下文裁剪（轻量上下文）',
       promptLabel: '会话 SystemPrompt（每轮注入）',
       promptPlaceholder: '例如：每次回答结束后，把要点追加写入笔记（只追加，从不回读全文）。',
       keepLabel: '保留最近轮数',
@@ -51,15 +51,15 @@ window.__ModuleLoader__.load({
       saved: '已保存',
       close: '关闭',
       enabledHint: '已开启：更早的轮次不进入上下文',
-      disabledHint: '已关闭：不再折叠后续轮次',
-      foldHint: '保留轮数设为 0 时只保留当前轮；已折叠的轮次会从发给模型的历史中移除，不会自动恢复，原始会话日志仍完整保留。',
+      disabledHint: '已关闭：不再裁剪后续轮次',
+      trimHint: '保留轮数设为 0 时只保留当前轮；已裁剪的轮次会从发给模型的历史中移除，不会自动恢复，原始会话日志仍完整保留。',
       loadFailed: '加载失败',
     };
     const en = {
       toggleLabel: 'Data saver',
-      enableLabel: 'Enable Context Fold',
+      enableLabel: 'Enable Context Trim',
       settings: 'Settings',
-      settingsTitle: 'Context Fold (lightweight context)',
+      settingsTitle: 'Context Trim (lightweight context)',
       promptLabel: 'Session system prompt (injected per request)',
       promptPlaceholder: 'e.g. after each answer, append the key points to your notes (append-only, never re-read).',
       keepLabel: 'Keep recent turns',
@@ -71,42 +71,42 @@ window.__ModuleLoader__.load({
       saved: 'Saved',
       close: 'Close',
       enabledHint: 'On: older turns stay out of the context',
-      disabledHint: 'Off: no further turns are folded',
-      foldHint: 'Keep 0 keeps only the current turn; folded turns leave the model-visible history for good, while the raw session log stays intact.',
+      disabledHint: 'Off: no further turns are trimmed',
+      trimHint: 'Keep 0 keeps only the current turn; trimmed turns leave the model-visible history for good, while the raw session log stays intact.',
       loadFailed: 'Failed to load',
     };
 
     // 按钮外观与 PTC 模式（AgentPresetSeat / AgentPresetComposerSeat 的 .seat）保持一致：
     // 未开启时为默认透明纯文本按钮（13px/500、高 28px）；开启时以蓝色文字 + 淡蓝底突出。
     const CSS = [
-      '.context-fold-row{display:inline-flex;align-items:center;gap:2px;min-width:0;position:relative}',
-      '.context-fold-chip{display:inline-flex;align-items:center;gap:4px;min-width:0;max-width:min(100%,240px);min-height:28px;padding:0 8px;border:none;border-radius:var(--dsw-radius-sm,8px);background:transparent;color:var(--dsw-alias-label-primary,#1a1a1a);font-family:inherit;font-size:13px;line-height:20px;font-weight:500;white-space:nowrap;cursor:pointer}',
-      '.context-fold-chip[data-variant="composer"]{max-width:220px;height:28px;padding:0 10px;color:var(--dsw-alias-label-secondary,rgba(0,0,0,.65))}',
-      '.context-fold-chip:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.12))}',
-      '.context-fold-chip:focus-visible{outline:none;box-shadow:0 0 0 2px var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary,#4f6bed))}',
-      '.context-fold-chip:disabled{color:var(--dsw-alias-label-quaternary,rgba(0,0,0,.35));cursor:default}',
-      '.context-fold-chip[data-variant="composer"]:disabled{color:var(--dsw-alias-label-dimmed,rgba(0,0,0,.3))}',
-      '.context-fold-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-      '.context-fold-chip[aria-expanded="true"]{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.12))}',
-      '.context-fold-chip[data-on="true"]:not(:disabled){color:var(--dsw-alias-state-business-primary,#4f6bed);background:color-mix(in srgb,var(--dsw-alias-state-business-primary,#4f6bed) 10%,transparent)}',
-      '.context-fold-chip[data-on="true"]:hover:not(:disabled){background:color-mix(in srgb,var(--dsw-alias-state-business-primary,#4f6bed) 16%,transparent)}',
-      '.context-fold-pop{position:fixed;inset:auto;margin:0;z-index:9500;box-sizing:border-box;width:min(380px,calc(100vw - 16px));max-height:min(72vh,600px);overflow:auto;display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:var(--dsw-radius-lg,12px);border:1px solid var(--dsw-alias-border-secondary,rgba(127,127,127,.25));background:var(--dsw-alias-surface-primary,#fff);color:var(--dsw-alias-label-primary,#1a1a1a);box-shadow:0 12px 40px rgba(0,0,0,.22);font-family:inherit;font-size:13px;line-height:1.45;text-align:left}',
-      '.context-fold-pop:focus{outline:none}',
-      '.context-fold-pop-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;font-weight:600}',
-      '.context-fold-pop-x{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;padding:0;border:none;border-radius:6px;background:transparent;color:var(--dsw-alias-label-tertiary,rgba(0,0,0,.5));font-size:16px;line-height:1;cursor:pointer}',
-      '.context-fold-pop-x:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.12));color:var(--dsw-alias-label-primary,#1a1a1a)}',
-      '.context-fold-pop-x:focus-visible{outline:none;box-shadow:0 0 0 2px var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary,#4f6bed))}',
-      '.context-fold-switch-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:8px;background:var(--dsw-alias-fill-tsp-secondary,rgba(127,127,127,.08))}',
-      '.context-fold-switch-text{display:flex;flex-direction:column;gap:1px;min-width:0;font-size:12px}',
-      '.context-fold-switch-sub{font-size:11px;color:var(--dsw-alias-label-tertiary,rgba(0,0,0,.5))}',
-      '.context-fold-switch{position:relative;flex:none;width:36px;height:20px;padding:0;border:none;border-radius:999px;background:var(--dsw-alias-fill-control,rgba(127,127,127,.35));cursor:pointer;transition:background .15s ease}',
-      '.context-fold-switch[aria-checked="true"]{background:var(--dsw-alias-state-business-primary,#4f6bed)}',
-      '.context-fold-switch:disabled{opacity:.5;cursor:default}',
-      '.context-fold-switch:focus-visible{outline:none;box-shadow:0 0 0 2px var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary,#4f6bed))}',
-      '.context-fold-switch-thumb{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s ease}',
-      '.context-fold-switch[aria-checked="true"]>.context-fold-switch-thumb{transform:translateX(16px)}',
+      '.context-trim-row{display:inline-flex;align-items:center;gap:2px;min-width:0;position:relative}',
+      '.context-trim-chip{display:inline-flex;align-items:center;gap:4px;min-width:0;max-width:min(100%,240px);min-height:28px;padding:0 8px;border:none;border-radius:var(--dsw-radius-sm,8px);background:transparent;color:var(--dsw-alias-label-primary,#1a1a1a);font-family:inherit;font-size:13px;line-height:20px;font-weight:500;white-space:nowrap;cursor:pointer}',
+      '.context-trim-chip[data-variant="composer"]{max-width:220px;height:28px;padding:0 10px;color:var(--dsw-alias-label-secondary,rgba(0,0,0,.65))}',
+      '.context-trim-chip:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.12))}',
+      '.context-trim-chip:focus-visible{outline:none;box-shadow:0 0 0 2px var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary,#4f6bed))}',
+      '.context-trim-chip:disabled{color:var(--dsw-alias-label-quaternary,rgba(0,0,0,.35));cursor:default}',
+      '.context-trim-chip[data-variant="composer"]:disabled{color:var(--dsw-alias-label-dimmed,rgba(0,0,0,.3))}',
+      '.context-trim-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '.context-trim-chip[aria-expanded="true"]{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.12))}',
+      '.context-trim-chip[data-on="true"]:not(:disabled){color:var(--dsw-alias-state-business-primary,#4f6bed);background:color-mix(in srgb,var(--dsw-alias-state-business-primary,#4f6bed) 10%,transparent)}',
+      '.context-trim-chip[data-on="true"]:hover:not(:disabled){background:color-mix(in srgb,var(--dsw-alias-state-business-primary,#4f6bed) 16%,transparent)}',
+      '.context-trim-pop{position:fixed;inset:auto;margin:0;z-index:9500;box-sizing:border-box;width:min(380px,calc(100vw - 16px));max-height:min(72vh,600px);overflow:auto;display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:var(--dsw-radius-lg,12px);border:1px solid var(--dsw-alias-border-secondary,rgba(127,127,127,.25));background:var(--dsw-alias-surface-primary,#fff);color:var(--dsw-alias-label-primary,#1a1a1a);box-shadow:0 12px 40px rgba(0,0,0,.22);font-family:inherit;font-size:13px;line-height:1.45;text-align:left}',
+      '.context-trim-pop:focus{outline:none}',
+      '.context-trim-pop-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;font-weight:600}',
+      '.context-trim-pop-x{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;padding:0;border:none;border-radius:6px;background:transparent;color:var(--dsw-alias-label-tertiary,rgba(0,0,0,.5));font-size:16px;line-height:1;cursor:pointer}',
+      '.context-trim-pop-x:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.12));color:var(--dsw-alias-label-primary,#1a1a1a)}',
+      '.context-trim-pop-x:focus-visible{outline:none;box-shadow:0 0 0 2px var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary,#4f6bed))}',
+      '.context-trim-switch-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:8px;background:var(--dsw-alias-fill-tsp-secondary,rgba(127,127,127,.08))}',
+      '.context-trim-switch-text{display:flex;flex-direction:column;gap:1px;min-width:0;font-size:12px}',
+      '.context-trim-switch-sub{font-size:11px;color:var(--dsw-alias-label-tertiary,rgba(0,0,0,.5))}',
+      '.context-trim-switch{position:relative;flex:none;width:36px;height:20px;padding:0;border:none;border-radius:999px;background:var(--dsw-alias-fill-control,rgba(127,127,127,.35));cursor:pointer;transition:background .15s ease}',
+      '.context-trim-switch[aria-checked="true"]{background:var(--dsw-alias-state-business-primary,#4f6bed)}',
+      '.context-trim-switch:disabled{opacity:.5;cursor:default}',
+      '.context-trim-switch:focus-visible{outline:none;box-shadow:0 0 0 2px var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary,#4f6bed))}',
+      '.context-trim-switch-thumb{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s ease}',
+      '.context-trim-switch[aria-checked="true"]>.context-trim-switch-thumb{transform:translateX(16px)}',
       // 会话头不再套用 PTC 静态标签的灰底样式，沿用默认按钮；仅保留窄容器下与 PTC 标签一起隐藏。
-      '@container (max-width:540px){.context-fold-row[data-variant="header"]>.context-fold-chip{display:none}}',
+      '@container (max-width:540px){.context-trim-row[data-variant="header"]>.context-trim-chip{display:none}}',
     ].join('\n');
 
     function ensureStyle() {
@@ -163,7 +163,7 @@ window.__ModuleLoader__.load({
       };
     }
 
-    function ContextFoldControl(props) {
+    function ContextTrimControl(props) {
       const t = props.t;
       const variant = props.variant === 'composer' ? 'composer' : (props.variant === 'header' ? 'header' : 'hero');
       const injectedSessionId = typeof props.injectedSessionId === 'string' ? props.injectedSessionId : '';
@@ -221,7 +221,7 @@ window.__ModuleLoader__.load({
         setError('');
         if (!visible) return undefined;
         let alive = true;
-        requestJson('/dsh-context-fold/state?session=' + encodeURIComponent(sessionId))
+        requestJson('/dsh-context-trim/state?session=' + encodeURIComponent(sessionId))
           .then((payload) => {
             if (!alive) return;
             setSettings(payload.settings ?? null);
@@ -242,7 +242,7 @@ window.__ModuleLoader__.load({
         setBusy(true);
         setError('');
         try {
-          const payload = await requestJson('/dsh-context-fold/state', {
+          const payload = await requestJson('/dsh-context-trim/state', {
             method: 'POST',
             body: JSON.stringify({ session: requested, settings: next }),
           });
@@ -325,7 +325,7 @@ window.__ModuleLoader__.load({
       const shownRow = visible && (settings !== null || error.length > 0);
       useEffect(() => {
         // 空会话 hero 行的 heroOptions 容器自带 margin-left:auto（被推到最右）。
-    // 上下文折叠按钮需要紧跟在 PTC 模式之后，所以挂载时中和该容器，卸载时恢复。
+    // 上下文裁剪按钮需要紧跟在 PTC 模式之后，所以挂载时中和该容器，卸载时恢复。
         if (variant !== 'hero' || !shownRow) return undefined;
         const node = rootRef.current;
         if (node === null || typeof node.closest !== 'function') return undefined;
@@ -341,7 +341,7 @@ window.__ModuleLoader__.load({
       if (!visible) return null;
       if (!settings) {
         return error.length > 0
-          ? h('div', { ref: rootRef, className: 'context-fold-row', 'data-plugin': 'dsh-context-fold', 'data-variant': variant, title: t('loadFailed') + ': ' + error },
+          ? h('div', { ref: rootRef, className: 'context-trim-row', 'data-plugin': 'dsh-context-trim', 'data-variant': variant, title: t('loadFailed') + ': ' + error },
             h('span', { style: S.warn, title: error }, '⚠'))
           : null;
       }
@@ -377,12 +377,12 @@ window.__ModuleLoader__.load({
       const shown = draft ?? draftFrom(settings);
 
       const labelText = t('toggleLabel');
-      const chipChildren = h('span', { key: 'label', className: 'context-fold-label' }, labelText);
-      return h('div', { ref: rootRef, className: 'context-fold-row', 'data-plugin': 'dsh-context-fold', 'data-variant': variant },
+      const chipChildren = h('span', { key: 'label', className: 'context-trim-label' }, labelText);
+      return h('div', { ref: rootRef, className: 'context-trim-row', 'data-plugin': 'dsh-context-trim', 'data-variant': variant },
         h('button', {
           type: 'button',
           ref: buttonRef,
-          className: 'context-fold-chip',
+          className: 'context-trim-chip',
           'data-variant': variant,
           'data-on': enabled ? 'true' : 'false',
           'aria-haspopup': 'dialog',
@@ -395,31 +395,31 @@ window.__ModuleLoader__.load({
         !open && error.length > 0 ? h('span', { style: S.warn, title: error }, '⚠') : null,
         open ? h('div', {
           ref: panelRef,
-          className: 'context-fold-pop',
+          className: 'context-trim-pop',
           popover: 'manual',
           style: pos ? { left: pos.left, top: pos.top } : { left: 0, top: 0, visibility: 'hidden' },
           role: 'dialog',
           'aria-label': t('settingsTitle'),
           tabIndex: -1,
         }, [
-          h('div', { key: 'head', className: 'context-fold-pop-head' },
+          h('div', { key: 'head', className: 'context-trim-pop-head' },
             h('span', null, t('settingsTitle')),
-            h('button', { type: 'button', className: 'context-fold-pop-x', title: t('close'), 'aria-label': t('close'), onClick: closeDialog }, '×'),
+            h('button', { type: 'button', className: 'context-trim-pop-x', title: t('close'), 'aria-label': t('close'), onClick: closeDialog }, '×'),
           ),
-          h('div', { key: 'switch', className: 'context-fold-switch-row' },
-            h('span', { className: 'context-fold-switch-text' },
+          h('div', { key: 'switch', className: 'context-trim-switch-row' },
+            h('span', { className: 'context-trim-switch-text' },
               h('span', null, t('enableLabel')),
-              h('span', { className: 'context-fold-switch-sub' }, t(enabled ? 'enabledHint' : 'disabledHint')),
+              h('span', { className: 'context-trim-switch-sub' }, t(enabled ? 'enabledHint' : 'disabledHint')),
             ),
             h('button', {
               type: 'button',
               role: 'switch',
-              className: 'context-fold-switch',
+              className: 'context-trim-switch',
               'aria-checked': enabled ? 'true' : 'false',
               'aria-label': t('enableLabel'),
               disabled: busy,
               onClick: toggleEnabled,
-            }, h('i', { className: 'context-fold-switch-thumb' })),
+            }, h('i', { className: 'context-trim-switch-thumb' })),
           ),
           field(t('promptLabel'), h('textarea', {
             style: S.textarea,
@@ -454,7 +454,7 @@ window.__ModuleLoader__.load({
               onChange: (event) => updateDraft({ index: event.target.value }),
             })),
           ),
-          h('div', { style: S.hint }, t('foldHint')),
+          h('div', { style: S.hint }, t('trimHint')),
           error.length > 0 ? h('div', { style: S.error }, error) : null,
           h('div', { style: S.footer },
             h('button', { type: 'button', style: S.button, ref: closeRef, onClick: closeDialog }, t('close')),
@@ -492,11 +492,11 @@ window.__ModuleLoader__.load({
               try {
                 const dispose = slots.inject(entry.name, () => slots.register({
                   name: entry.name,
-                  id: 'dsh-context-fold',
+                  id: 'dsh-context-trim',
                   order: entry.order,
                   locale: NS,
                   inject: (sessionId) => ({ t, variant: entry.variant, injectedSessionId: typeof sessionId === 'string' ? sessionId : '' }),
-                }, ContextFoldControl));
+                }, ContextTrimControl));
                 if (typeof dispose === 'function') disposers.push(dispose);
               } catch {
                 // 旧版本宿主可能没有目标槽位：保留另一个槽位的注册。

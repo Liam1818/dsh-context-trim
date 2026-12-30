@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "Context Fold",
-    "description": "Lightweight long-lived chat: keep only the latest N turns; older turns are dropped or folded into a title index. Per-session system prompt supported.",
+    "title": "Context Trim",
+    "description": "Lightweight long-lived chat: keep only the latest N turns; older turns are dropped or trimmed into a title index. Per-session system prompt supported.",
     "detail": "docs/DETAIL.md"
   }
 }

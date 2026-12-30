@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "上下文折叠 Context Fold",
-    "description": "每问常新的轻上下文模式：只保留最近 N 轮对话，更早的轮次直接丢弃或折叠为问题标题索引；支持按会话设置 SystemPrompt。",
+    "title": "上下文裁剪 Context Trim",
+    "description": "每问常新的轻上下文模式：只保留最近 N 轮对话，更早的轮次直接丢弃或裁剪为问题标题索引；支持按会话设置 SystemPrompt。",
     "detail": "docs/DETAIL.md"
   }
 }
