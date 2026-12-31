@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Context Trim",
-    "description": "Lightweight long-lived chat: keep only the latest N turns; older turns are dropped or trimmed into a title index. Per-session system prompt supported.",
+    "description": "Stateless context trimming: keep only the current turn by default; older turns are dropped (leaving only a turn-count notice) or replaced by a title index. Per-session SessionPrompt supported.",
     "detail": "docs/DETAIL.md"
   }
 }

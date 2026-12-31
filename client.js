@@ -39,40 +39,40 @@ window.__ModuleLoader__.load({
       toggleLabel: '上下文裁剪',
       enableLabel: '启用上下文裁剪',
       settings: '设置',
-      settingsTitle: '上下文裁剪（轻量上下文）',
-      promptLabel: '会话 SystemPrompt（每轮注入）',
+      settingsTitle: '上下文裁剪（无状态会话）',
+      promptLabel: '会话提示词 SessionPrompt（每轮注入）',
       promptPlaceholder: '例如：每次回答结束后，把要点追加写入笔记（只追加，从不回读全文）。',
       keepLabel: '保留最近轮数',
       modeLabel: '更早轮次',
       modeIndex: '标题索引',
-      modeDrop: '不记忆',
+      modeDrop: '不记忆（仅计数提示）',
       indexSizeLabel: '索引条数上限',
       save: '保存',
       saved: '已保存',
       close: '关闭',
-      enabledHint: '已开启：更早的轮次不进入上下文',
-      disabledHint: '已关闭：不再裁剪后续轮次',
-      trimHint: '保留轮数设为 0 时只保留当前轮；已裁剪的轮次会从发给模型的历史中移除，不会自动恢复，原始会话日志仍完整保留。',
+      enabledHint: '已开启：更早的轮次不进入后续模型上下文',
+      disabledHint: '已关闭：不再裁剪后续轮次；会话提示词仍生效',
+      trimHint: '保留 0 轮时只保留当前轮与轮次计数提示；旧轮次原文不会进入后续模型上下文，不会自动恢复，原始会话日志仍完整保留。会话提示词每轮显式注入。',
       loadFailed: '加载失败',
     };
     const en = {
       toggleLabel: 'Data saver',
       enableLabel: 'Enable Context Trim',
       settings: 'Settings',
-      settingsTitle: 'Context Trim (lightweight context)',
-      promptLabel: 'Session system prompt (injected per request)',
+      settingsTitle: 'Context Trim (stateless session)',
+      promptLabel: 'SessionPrompt (injected per request)',
       promptPlaceholder: 'e.g. after each answer, append the key points to your notes (append-only, never re-read).',
       keepLabel: 'Keep recent turns',
       modeLabel: 'Older turns',
       modeIndex: 'Title index',
-      modeDrop: 'Forget',
+      modeDrop: 'Forget (count notice only)',
       indexSizeLabel: 'Index size cap',
       save: 'Save',
       saved: 'Saved',
       close: 'Close',
-      enabledHint: 'On: older turns stay out of the context',
-      disabledHint: 'Off: no further turns are trimmed',
-      trimHint: 'Keep 0 keeps only the current turn; trimmed turns leave the model-visible history for good, while the raw session log stays intact.',
+      enabledHint: 'On: older turns stay out of future model context',
+      disabledHint: 'Off: no further turns are trimmed; SessionPrompt still applies',
+      trimHint: 'Keep 0 leaves only the current turn and a turn-count notice. Older turn text stays out of future model context for good, while the raw session log stays intact. SessionPrompt is injected every request.',
       loadFailed: 'Failed to load',
     };
 
@@ -156,7 +156,7 @@ window.__ModuleLoader__.load({
 
     function draftFrom(settings) {
       return {
-        prompt: settings.systemPrompt ?? '',
+        prompt: settings.sessionPrompt ?? settings.systemPrompt ?? '',
         keep: String(settings.keepTurns),
         index: String(settings.indexSize),
         mode: settings.mode === 'drop' ? 'drop' : 'index',
@@ -366,11 +366,12 @@ window.__ModuleLoader__.load({
         const current = draft ?? draftFrom(settings);
         const next = {
           ...settings,
-          systemPrompt: String(current.prompt ?? '').slice(0, 20000),
+          sessionPrompt: String(current.prompt ?? '').slice(0, 20000),
           keepTurns: clampNumber(current.keep, 0, maxKeep, settings.keepTurns),
           indexSize: clampNumber(current.index, 1, maxIndex, settings.indexSize),
           mode: current.mode === 'drop' ? 'drop' : 'index',
         };
+        delete next.systemPrompt;
         if (await persist(next)) setOpen(false);
       };
       const updateDraft = (patch) => setDraft((current) => ({ ...(current ?? draftFrom(settings)), ...patch }));

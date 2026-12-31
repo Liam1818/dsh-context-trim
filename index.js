@@ -6,7 +6,8 @@
  * 原始事件仍完整保存在会话日志里，只是不再进入模型可见的 surface。
  * 裁剪区间若包含后续追加的 system 指令增量，会追加一个空 system 占位事件触发
  * systemPrompt 在下一次请求前重建（projection 的 needsRebuild 机制）。
- * 会话 SystemPrompt 通过 systemPrompt.section 注入（按会话动态求值）。
+ * 会话 SessionPrompt（会话提示词）通过 systemPrompt.section 注入（按会话动态求值，
+ * 与裁剪开关解耦，内容非空即每轮生效）。
  * 设置经 /dsh-context-trim 前缀的 HTTP 路由读写，持久化到 DSH 主目录下
  * dsh-context-trim/settings.json（键为 sessionId）。
  */
@@ -116,10 +117,10 @@ const PLUGIN_ID = 'dsh-context-trim';
 
 const DEFAULTS = Object.freeze({
   enabled: false,
-  keepTurns: 1,
-  mode: 'index',
+  keepTurns: 0,
+  mode: 'drop',
   indexSize: 10,
-  systemPrompt: '',
+  sessionPrompt: '',
 });
 
 const LIMITS = Object.freeze({
@@ -139,12 +140,15 @@ function clampInt(value, lo, hi, fallback) {
 
 function sanitizeSettings(raw) {
   const s = raw !== null && typeof raw === 'object' ? raw : {};
+  // 兼容旧版本配置字段 `systemPrompt`；新版本统一写入 `sessionPrompt`。
+  const legacyPrompt = typeof s.systemPrompt === 'string' ? s.systemPrompt : '';
+  const prompt = typeof s.sessionPrompt === 'string' ? s.sessionPrompt : legacyPrompt;
   return {
     enabled: s.enabled === true,
     keepTurns: clampInt(s.keepTurns, 0, LIMITS.maxKeepTurns, DEFAULTS.keepTurns),
-    mode: s.mode === 'drop' ? 'drop' : 'index',
+    mode: s.mode === 'drop' ? 'drop' : s.mode === 'index' ? 'index' : DEFAULTS.mode,
     indexSize: clampInt(s.indexSize, 1, LIMITS.maxIndexSize, DEFAULTS.indexSize),
-    systemPrompt: typeof s.systemPrompt === 'string' ? s.systemPrompt.slice(0, LIMITS.maxPromptChars) : '',
+    sessionPrompt: prompt.slice(0, LIMITS.maxPromptChars),
   };
 }
 
@@ -153,7 +157,7 @@ function isDefaultSettings(settings) {
     && settings.keepTurns === DEFAULTS.keepTurns
     && settings.mode === DEFAULTS.mode
     && settings.indexSize === DEFAULTS.indexSize
-    && settings.systemPrompt === DEFAULTS.systemPrompt;
+    && settings.sessionPrompt === DEFAULTS.sessionPrompt;
 }
 
 /** DSH 主目录解析：DSH_HOME 优先，退回 ~/.dsh（DSH_PROFILE_DIR 是 profile 目录，不是 home）。 */
@@ -572,14 +576,14 @@ function sessionPromptSection(systemPrompt, store) {
       const sessionId = typeof context?.session?.id === 'string' ? context.session.id : '';
       if (sessionId.length === 0) return '';
       const settings = store.get(sessionId);
-      if (!settings.enabled) return '';
-      return settings.systemPrompt.trim().length > 0 ? settings.systemPrompt : '';
+      // SessionPrompt 是每轮显式注入的持久提示，不依赖裁剪开关。
+      return settings.sessionPrompt.trim().length > 0 ? settings.sessionPrompt : '';
     },
   };
 }
 
 /**
- * 入口：注册 /dsh-context-trim 路由（webServer 可用时）、systemPrompt 动态 section 与
+ * 入口：注册 /dsh-context-trim 路由（webServer 可用时）、SessionPrompt 动态 section 与
  * agent/pre-step 裁剪监听。不声明 inject：任何服务缺失时其余功能仍生效。
  */
 export function apply(ctx) {
@@ -613,7 +617,7 @@ export function apply(ctx) {
     try {
       promptCtx.effect(
         () => promptCtx.systemPrompt.section(sessionPromptSection(promptCtx.systemPrompt, store)),
-        `${PLUGIN_ID}: session system prompt`,
+        `${PLUGIN_ID}: session prompt`,
       );
     } catch (error) {
       log(`systemPrompt section registration failed: ${error?.message ?? error}`);
@@ -624,7 +628,7 @@ export function apply(ctx) {
   } else if (typeof ctx?.systemPrompt?.section === 'function') {
     wirePrompt(ctx);
   } else {
-    log('systemPrompt unavailable; per-session prompt disabled');
+    log('systemPrompt unavailable; per-session SessionPrompt disabled');
   }
 
   ctx.on('agent/pre-step', preStepHandler(store, log));

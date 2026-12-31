@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "上下文裁剪 Context Trim",
-    "description": "每问常新的轻上下文模式：只保留最近 N 轮对话，更早的轮次直接丢弃或裁剪为问题标题索引；支持按会话设置 SystemPrompt。",
+    "description": "无状态会话的上下文硬裁剪：默认只保留当前轮，旧轮次直接丢弃（仅留轮次计数提示）或替换为问题标题索引；支持按会话设置 SessionPrompt（会话提示词）。",
     "detail": "docs/DETAIL.md"
   }
 }

@@ -16,7 +16,7 @@
     "url": "https://github.com/Liam1818/dsh-context-trim/issues"
   },
   "type": "module",
-  "description": "Context Trim for DeepSeek Harness: keep only the latest N turns in model context, replace older turns with a compact title index or drop them, and configure a per-session system prompt.",
+  "description": "Stateless Context Trim for DeepSeek Harness: keep only the current turn by default, drop older turns (or replace them with a title index), and configure a per-session SessionPrompt.",
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
